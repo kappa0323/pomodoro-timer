@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0d0d0d" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Pomodoro×60" />
+  <title>Pomodoro × 60</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      min-height: 100vh;
+      min-height: 100dvh;
+      background: #0d0d0d;
+      color: #f0f0f0;
+      font-family: 'Courier New', monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow-x: hidden;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    button { font-family: inherit; }
+
+    /* Header */
+    .header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 24px 0;
+      padding-top: calc(20px + env(safe-area-inset-top));
+    }
+    .header-label { font-size: 11px; letter-spacing: 0.2em; color: #555; text-transform: uppercase; }
+    .settings-btn {
+      background: none; border: 1px solid #333; color: #888;
+      padding: 6px 14px; border-radius: 20px; cursor: pointer;
+      font-size: 11px; letter-spacing: 0.1em;
+    }
+
+    /* Settings */
+    .settings-panel {
+      background: #151515; border: 1px solid #222; border-radius: 16px;
+      padding: 20px; margin: 16px 24px 0; width: calc(100% - 48px);
+      display: none;
+    }
+    .settings-panel.open { display: block; }
+    .settings-label { font-size: 11px; color: #666; letter-spacing: 0.15em; display: block; margin-bottom: 8px; }
+    .settings-row { margin-bottom: 14px; }
+    .option-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+    .option-btn {
+      background: #222; border: none; color: #888;
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 13px; font-family: inherit;
+      transition: all 0.2s;
+    }
+    .option-btn.active { color: #fff; }
+
+    /* Phase tabs */
+    .phase-tabs {
+      display: flex; margin-top: 28px;
+      background: #151515; border-radius: 12px; padding: 4px;
+    }
+    .phase-tab {
+      background: none; border: none; color: #555;
+      padding: 8px 20px; border-radius: 9px; cursor: pointer;
+      font-size: 12px; letter-spacing: 0.12em; font-family: inherit;
+      transition: all 0.3s;
+    }
+    .phase-tab.active { color: #fff; }
+
+    /* Ring */
+    .ring-container { position: relative; margin-top: 32px; }
+    .ring-container svg { display: block; }
+    .timer-display {
+      position: absolute; top: 50%; left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center; white-space: nowrap;
+    }
+    .timer-time {
+      font-size: 58px; font-weight: 700; letter-spacing: -2px;
+      color: #f0f0f0; line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .timer-phase-label {
+      font-size: 11px; letter-spacing: 0.25em;
+      text-transform: uppercase; margin-top: 8px;
+    }
+
+    /* Rounds */
+    .rounds {
+      display: flex; gap: 6px; margin-top: 20px; align-items: center;
+    }
+    .round-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+    }
+    .round-label { font-size: 11px; color: #444; margin-left: 4px; letter-spacing: 0.1em; }
+
+    /* Controls */
+    .controls { display: flex; gap: 16px; margin-top: 36px; align-items: center; }
+    .ctrl-btn {
+      background: none; border: 1px solid #2a2a2a; color: #555;
+      width: 48px; height: 48px; border-radius: 50%; cursor: pointer;
+      font-size: 16px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:active { transform: scale(0.9); }
+    .play-btn {
+      border: none; color: #fff;
+      width: 80px; height: 80px; border-radius: 50%; cursor: pointer;
+      font-size: 24px; display: flex; align-items: center; justify-content: center;
+      transition: all 0.3s;
+    }
+    .play-btn:active { transform: scale(0.93); }
+
+    /* Progress bar */
+    .progress-wrap { width: calc(100% - 48px); max-width: 320px; margin-top: 36px; }
+    .progress-track { background: #1a1a1a; border-radius: 4px; height: 3px; overflow: hidden; }
+    .progress-fill { height: 100%; border-radius: 4px; transition: width 1s linear; }
+    .progress-labels { display: flex; justify-content: space-between; margin-top: 6px; }
+    .progress-labels span { font-size: 10px; color: #444; }
+    .progress-labels .pct { color: #555; }
+
+    /* History */
+    .history {
+      width: calc(100% - 48px); max-width: 320px;
+      margin: 28px 0 40px;
+      background: #111; border-radius: 12px; padding: 16px;
+    }
+    .history-title { font-size: 10px; color: #444; letter-spacing: 0.2em; margin-bottom: 10px; }
+    .history-row {
+      display: flex; justify-content: space-between;
+      padding: 8px 0; border-bottom: 1px solid #1a1a1a; font-size: 12px;
+    }
+    .history-row:last-child { border-bottom: none; }
+    .history-round { color: #666; }
+
+    /* Install banner */
+    .install-banner {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #151515; border-top: 1px solid #222;
+      padding: 16px 24px calc(16px + env(safe-area-inset-bottom));
+      display: flex; justify-content: space-between; align-items: center;
+      display: none;
+    }
+    .install-banner.show { display: flex; }
+    .install-text { font-size: 12px; color: #888; }
+    .install-btn {
+      background: #E8534A; border: none; color: #fff;
+      padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 12px; font-family: inherit;
+    }
+    .install-close {
+      background: none; border: none; color: #555; font-size: 18px; cursor: pointer; margin-left: 8px;
+    }
+
+    @media (max-width: 360px) {
+      .timer-time { font-size: 48px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <span class="header-label">POMODORO × 60</span>
+  <button class="settings-btn" id="settingsToggle">設定</button>
+</div>
+
+<!-- Settings -->
+<div class="settings-panel" id="settingsPanel">
+  <div class="settings-row">
+    <span class="settings-label">集中時間（分）</span>
+    <div class="option-btns" id="workBtns">
+      <button class="option-btn" data-val="30">30分</button>
+      <button class="option-btn" data-val="45">45分</button>
+      <button class="option-btn active" data-val="60">60分</button>
+      <button class="option-btn" data-val="90">90分</button>
+    </div>
+  </div>
+  <div class="settings-row">
+    <span class="settings-label">休憩時間（分）</span>
+    <div class="option-btns" id="breakBtns">
+      <button class="option-btn" data-val="5">5分</button>
+      <button class="option-btn active" data-val="10">10分</button>
+      <button class="option-btn" data-val="15">15分</button>
+    </div>
+  </div>
+</div>
+
+<!-- Phase tabs -->
+<div class="phase-tabs">
+  <button class="phase-tab active" id="tabWork">集中</button>
+  <button class="phase-tab" id="tabBreak">休憩</button>
+</div>
+
+<!-- Ring -->
+<div class="ring-container">
+  <svg id="ring" width="280" height="280" style="transform: rotate(-90deg)">
+    <circle cx="140" cy="140" r="130" fill="none" stroke="#1a1a1a" stroke-width="12"/>
+    <circle id="ringFill" cx="140" cy="140" r="130" fill="none"
+      stroke="#E8534A" stroke-width="12"
+      stroke-dasharray="816.8"
+      stroke-dashoffset="0"
+      stroke-linecap="round"
+      style="transition: stroke-dashoffset 1s linear, stroke 0.5s ease"/>
+  </svg>
+  <div class="timer-display">
+    <div class="timer-time" id="timerDisplay">60:00</div>
+    <div class="timer-phase-label" id="phaseLabel" style="color:#E8534A">集中 60分</div>
+  </div>
+</div>
+
+<!-- Rounds -->
+<div class="rounds" id="roundsDisplay"></div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="ctrl-btn" id="resetBtn" title="リセット">↺</button>
+  <button class="play-btn" id="playBtn" style="background:#E8534A; box-shadow: 0 0 32px #E8534A55">▶</button>
+  <button class="ctrl-btn" id="skipBtn" title="スキップ">⏭</button>
+</div>
+
+<!-- Progress bar -->
+<div class="progress-wrap">
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width:0%; background:#E8534A"></div>
+  </div>
+  <div class="progress-labels">
+    <span>0:00</span>
+    <span class="pct" id="pctLabel">0%</span>
+    <span id="totalLabel">60:00</span>
+  </div>
+</div>
+
+<!-- History -->
+<div class="history" id="historyBox" style="display:none">
+  <div class="history-title">完了セッション</div>
+  <div id="historyList"></div>
+</div>
+
+<!-- Install Banner -->
+<div class="install-banner" id="installBanner">
+  <span class="install-text">📱 ホーム画面に追加してアプリとして使えます</span>
+  <button class="install-btn" id="installBtn">追加</button>
+  <button class="install-close" id="installClose">×</button>
+</div>
+
+<script>
+  // ── State ──────────────────────────────────────────
+  const WORK_COLOR = '#E8534A';
+  const BREAK_COLOR = '#4A9E8E';
+  const CIRC = 2 * Math.PI * 130; // 816.8
+
+  let state = {
+    phaseIdx: 0,   // 0=work, 1=break
+    workMin: 60,
+    breakMin: 10,
+    timeLeft: 60 * 60,
+    running: false,
+    round: 1,
+    history: [],
+  };
+
+  let intervalId = null;
+  let audioCtx = null;
+
+  // ── DOM refs ───────────────────────────────────────
+  const $ = id => document.getElementById(id);
+  const timerDisplay = $('timerDisplay');
+  const phaseLabel = $('phaseLabel');
+  const ringFill = $('ringFill');
+  const progressFill = $('progressFill');
+  const pctLabel = $('pctLabel');
+  const totalLabel = $('totalLabel');
+  const playBtn = $('playBtn');
+  const roundsDisplay = $('roundsDisplay');
+  const historyBox = $('historyBox');
+  const historyList = $('historyList');
+
+  // ── Helpers ────────────────────────────────────────
+  function fmt(s) {
+    const m = String(Math.floor(s / 60)).padStart(2, '0');
+    const sec = String(s % 60).padStart(2, '0');
+    return `${m}:${sec}`;
+  }
+
+  function currentDuration() {
+    return state.phaseIdx === 0 ? state.workMin * 60 : state.breakMin * 60;
+  }
+
+  function phaseColor() { return state.phaseIdx === 0 ? WORK_COLOR : BREAK_COLOR; }
+
+  // ── Render ─────────────────────────────────────────
+  function render() {
+    const dur = currentDuration();
+    const prog = 1 - state.timeLeft / dur;
+    const color = phaseColor();
+
+    timerDisplay.textContent = fmt(state.timeLeft);
+    phaseLabel.textContent = state.phaseIdx === 0 ? `集中 ${state.workMin}分` : `休憩 ${state.breakMin}分`;
+    phaseLabel.style.color = color;
+
+    // Ring
+    ringFill.style.strokeDashoffset = CIRC * (1 - prog);
+    ringFill.style.stroke = color;
+
+    // Progress bar
+    progressFill.style.width = `${prog * 100}%`;
+    progressFill.style.background = color;
+    pctLabel.textContent = `${Math.round(prog * 100)}%`;
+    totalLabel.textContent = state.phaseIdx === 0 ? `${state.workMin}:00` : `${state.breakMin}:00`;
+
+    // Play button
+    playBtn.textContent = state.running ? '⏸' : '▶';
+    playBtn.style.background = state.running ? '#1a1a1a' : color;
+    playBtn.style.border = state.running ? `2px solid ${color}` : 'none';
+    playBtn.style.boxShadow = state.running ? 'none' : `0 0 32px ${color}55`;
+
+    // Phase tabs
+    $('tabWork').style.background = state.phaseIdx === 0 ? WORK_COLOR : 'none';
+    $('tabWork').style.color = state.phaseIdx === 0 ? '#fff' : '#555';
+    $('tabBreak').style.background = state.phaseIdx === 1 ? BREAK_COLOR : 'none';
+    $('tabBreak').style.color = state.phaseIdx === 1 ? '#fff' : '#555';
+
+    // Rounds
+    roundsDisplay.innerHTML = '';
+    const dots = Math.min(state.round + 1, 6);
+    for (let i = 0; i < dots; i++) {
+      const dot = document.createElement('div');
+      dot.className = 'round-dot';
+      if (i < state.round - 1) {
+        dot.style.background = '#333'; dot.style.border = '1px solid #2a2a2a';
+      } else if (i === state.round - 1) {
+        dot.style.background = color; dot.style.border = `1px solid ${color}`;
+      } else {
+        dot.style.background = '#1f1f1f'; dot.style.border = '1px solid #2a2a2a';
+      }
+      roundsDisplay.appendChild(dot);
+    }
+    const lbl = document.createElement('div');
+    lbl.className = 'round-label';
+    lbl.textContent = `Round ${state.round}`;
+    roundsDisplay.appendChild(lbl);
+
+    // History
+    if (state.history.length > 0) {
+      historyBox.style.display = 'block';
+      const items = state.history.slice(-5).reverse();
+      historyList.innerHTML = items.map((h, i) => `
+        <div class="history-row">
+          <span class="history-round">Round ${state.history.length - i}</span>
+          <span style="color:${WORK_COLOR}">${h.workMin}分 集中</span>
+        </div>
+      `).join('');
+    }
+
+    // Settings active buttons
+    document.querySelectorAll('#workBtns .option-btn').forEach(b => {
+      const active = parseInt(b.dataset.val) === state.workMin;
+      b.classList.toggle('active', active);
+      b.style.background = active ? WORK_COLOR : '#222';
+    });
+    document.querySelectorAll('#breakBtns .option-btn').forEach(b => {
+      const active = parseInt(b.dataset.val) === state.breakMin;
+      b.classList.toggle('active', active);
+      b.style.background = active ? BREAK_COLOR : '#222';
+    });
+
+    // Title bar
+    document.title = state.running
+      ? `${fmt(state.timeLeft)} | Pomodoro×60`
+      : 'Pomodoro × 60';
+  }
+
+  // ── Audio ──────────────────────────────────────────
+  function playBeep(type = 'end') {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      const ctx = audioCtx;
+      const freqs = type === 'end' ? [880, 1100, 660] : [440];
+      freqs.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.frequency.value = freq;
+        osc.type = 'sine';
+        gain.gain.setValueAtTime(0.3, ctx.currentTime + i * 0.15);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.15 + 0.3);
+        osc.start(ctx.currentTime + i * 0.15);
+        osc.stop(ctx.currentTime + i * 0.15 + 0.35);
+      });
+    } catch(e) {}
+  }
+
+  // ── Timer logic ────────────────────────────────────
+  function tick() {
+    if (state.timeLeft <= 1) {
+      state.timeLeft = 0;
+      render();
+      nextPhase();
+      return;
+    }
+    state.timeLeft--;
+    render();
+  }
+
+  function nextPhase() {
+    clearInterval(intervalId); intervalId = null;
+    state.running = false;
+    playBeep('end');
+
+    // Flash body
+    document.body.style.transition = 'background 0.1s';
+    document.body.style.background = phaseColor();
+    setTimeout(() => {
+      document.body.style.transition = 'background 0.5s';
+      document.body.style.background = '#0d0d0d';
+    }, 300);
+
+    if (state.phaseIdx === 0) {
+      // work→break
+      state.history.push({ workMin: state.workMin });
+      state.phaseIdx = 1;
+    } else {
+      // break→work
+      state.phaseIdx = 0;
+      state.round++;
+    }
+    state.timeLeft = currentDuration();
+    render();
+
+    // Notification
+    if (Notification.permission === 'granted') {
+      new Notification('Pomodoro × 60', {
+        body: state.phaseIdx === 0 ? '休憩終了！集中タイムです' : 'お疲れ様！休憩しましょう',
+        icon: 'icon-192.png',
+      });
+    }
+  }
+
+  function togglePlay() {
+    state.running = !state.running;
+    if (state.running) {
+      playBeep('start');
+      intervalId = setInterval(tick, 1000);
+    } else {
+      clearInterval(intervalId); intervalId = null;
+    }
+    render();
+  }
+
+  function reset() {
+    clearInterval(intervalId); intervalId = null;
+    state.running = false;
+    state.phaseIdx = 0;
+    state.timeLeft = currentDuration();
+    render();
+  }
+
+  // ── Events ─────────────────────────────────────────
+  playBtn.addEventListener('click', togglePlay);
+  $('resetBtn').addEventListener('click', reset);
+  $('skipBtn').addEventListener('click', () => nextPhase());
+
+  $('tabWork').addEventListener('click', () => {
+    state.phaseIdx = 0; state.timeLeft = state.workMin * 60;
+    clearInterval(intervalId); intervalId = null; state.running = false; render();
+  });
+  $('tabBreak').addEventListener('click', () => {
+    state.phaseIdx = 1; state.timeLeft = state.breakMin * 60;
+    clearInterval(intervalId); intervalId = null; state.running = false; render();
+  });
+
+  $('settingsToggle').addEventListener('click', () => {
+    const panel = $('settingsPanel');
+    const open = panel.classList.toggle('open');
+    $('settingsToggle').textContent = open ? '閉じる' : '設定';
+  });
+
+  document.querySelectorAll('#workBtns .option-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.workMin = parseInt(btn.dataset.val);
+      if (state.phaseIdx === 0) { state.timeLeft = state.workMin * 60; }
+      clearInterval(intervalId); intervalId = null; state.running = false; render();
+    });
+  });
+
+  document.querySelectorAll('#breakBtns .option-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      state.breakMin = parseInt(btn.dataset.val);
+      if (state.phaseIdx === 1) { state.timeLeft = state.breakMin * 60; }
+      render();
+    });
+  });
+
+  // Notification permission
+  if ('Notification' in window && Notification.permission === 'default') {
+    Notification.requestPermission();
+  }
+
+  // ── PWA Install ────────────────────────────────────
+  let deferredPrompt = null;
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    $('installBanner').classList.add('show');
+  });
+
+  $('installBtn').addEventListener('click', async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    $('installBanner').classList.remove('show');
+  });
+
+  $('installClose').addEventListener('click', () => {
+    $('installBanner').classList.remove('show');
+  });
+
+  // Service Worker
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+
+  // ── Init ───────────────────────────────────────────
+  render();
+</script>
+</body>
+</html>
